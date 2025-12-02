@@ -419,9 +419,14 @@ def analyze_period(data, name=None):
 
 def analyze_anki(data):
     """
-    Analyze full benchmark period (wrapper for backward compatibility).
+    Analyze full benchmark period (fixed: BENCHMARK_START to BENCHMARK_END).
+
+    Filters data to only include days within the benchmark period,
+    so baseline metrics remain stable as new data is added.
     """
-    return analyze_period(data, name="Baseline")
+    # Filter data to benchmark period only
+    benchmark_data = [d for d in data if d['date'] <= BENCHMARK_END]
+    return analyze_period(benchmark_data, name="Baseline")
 
 
 # =============================================================================
