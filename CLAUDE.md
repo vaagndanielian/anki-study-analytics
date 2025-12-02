@@ -15,7 +15,7 @@ This is an Anki spaced repetition analytics pipeline that extracts review data f
 ## Data Pipeline Architecture
 
 ### 1. Data Extraction (`export_anki_reviews.py`)
-- **Input:** Anki SQLite database at `/Users/vahagdanielian/Desktop/collection.anki2`
+- **Input:** Anki SQLite database at `data/collection.anki2`
 - **Output:** `data/anki_daily_reviews.csv`
 - **Process:**
   - Queries `revlog` table for types 0 (Learning), 1 (Review), 2 (Relearn)
@@ -182,11 +182,11 @@ When modifying dashboards:
 
 ## Data Source Location
 
-**Anki Database Path (macOS):** `/Users/vahagdanielian/Desktop/collection.anki2`
+**Anki Database Path:** `data/collection.anki2` (snapshot copy for baseline analysis)
 
-To update this path (different user/platform):
-1. Edit `scripts/export_anki_reviews.py:DB_PATH`
-2. Standard locations:
+To use a different database:
+1. Copy your Anki database to `data/collection.anki2`
+2. Standard Anki locations:
    - macOS: `~/Library/Application Support/Anki2/[Profile]/collection.anki2`
    - Windows: `%APPDATA%\Anki2\[Profile]\collection.anki2`
    - Linux: `~/.local/share/Anki2/[Profile]/collection.anki2`

@@ -16,7 +16,7 @@ import statistics
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 
-DB_PATH = "/Users/vahagdanielian/Desktop/collection.anki2"
+DB_PATH = os.path.join(PROJECT_ROOT, 'data', 'collection.anki2')
 OUTPUT_CSV = os.path.join(PROJECT_ROOT, 'data', 'anki_daily_reviews.csv')
 
 # June 11, 2023
