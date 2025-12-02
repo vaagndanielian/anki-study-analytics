@@ -24,3 +24,8 @@ collection.anki2
 *.tmp
 *.bak
 *~
+
+# Data and reports (personal/generated)
+data/
+reports/
+*.pdf
