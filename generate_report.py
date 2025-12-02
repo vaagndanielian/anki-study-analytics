@@ -3,7 +3,7 @@
 Anki Benchmark PDF Report Generator
 
 Premium minimalist design with comprehensive visualizations.
-Multiple charts + unified comparison table.
+Vertical A4 Layout - Executive Summary Style.
 
 Usage:
     python generate_report.py
@@ -21,13 +21,13 @@ import matplotlib.patches as mpatches
 import numpy as np
 
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, KeepTogether
 )
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT, TA_JUSTIFY
 
 from analyze import (
     BENCHMARK_START, BENCHMARK_END,
@@ -39,30 +39,40 @@ PROJECT_ROOT = Path(__file__).parent
 REPORTS_DIR = PROJECT_ROOT / "reports"
 
 # =============================================================================
-# PREMIUM COLOR PALETTE - 2025 Modern Minimal
+# PREMIUM COLOR PALETTE - 2025 Zinc & Indigo (Professional)
 # =============================================================================
 
 PALETTE = {
-    'baseline': '#90A4AE',      # Blue Grey 300
-    'best': '#66BB6A',          # Green 400
-    'current': '#42A5F5',       # Blue 400
-    'accent': '#FF7043',        # Deep Orange 400
-    'text': '#37474F',          # Blue Grey 800
-    'text_light': '#78909C',    # Blue Grey 400
-    'positive': '#43A047',      # Green 600
-    'negative': '#E53935',      # Red 600
-    'grid': '#ECEFF1',          # Blue Grey 50
-    'bg': '#FFFFFF',
+    'primary': '#18181B',       # Zinc 950 (Headings / Strong Text)
+    'secondary': '#71717A',     # Zinc 500 (Subtext / Labels)
+    'tertiary': '#A1A1AA',      # Zinc 400 (Borders / Grid)
+    'accent': '#4F46E5',        # Indigo 600 (Primary Brand)
+    'accent_light': '#E0E7FF',  # Indigo 100 (Backgrounds)
+    'success': '#10B981',       # Emerald 500
+    'success_bg': '#ECFDF5',    # Emerald 50
+    'danger': '#EF4444',        # Red 500
+    'danger_bg': '#FEF2F2',     # Red 50
+    'surface': '#FFFFFF',       # White
+    'surface_alt': '#FAFAFA',   # Zinc 50
+    
+    # Chart specific
+    'chart_baseline': '#E4E4E7', # Zinc 200
+    'chart_best': '#10B981',     # Emerald 500
+    'chart_current': '#4F46E5',  # Indigo 600
 }
 
 RL = {
-    'positive': colors.HexColor('#43A047'),
-    'negative': colors.HexColor('#E53935'),
-    'header': colors.HexColor('#ECEFF1'),
-    'section': colors.HexColor('#E3F2FD'),
-    'border': colors.HexColor('#CFD8DC'),
-    'text': colors.HexColor('#37474F'),
-    'text_light': colors.HexColor('#78909C'),
+    'text': colors.HexColor(PALETTE['primary']),
+    'text_light': colors.HexColor(PALETTE['secondary']),
+    'accent': colors.HexColor(PALETTE['accent']),
+    'accent_bg': colors.HexColor(PALETTE['accent_light']),
+    'success': colors.HexColor(PALETTE['success']),
+    'success_bg': colors.HexColor(PALETTE['success_bg']),
+    'danger': colors.HexColor(PALETTE['danger']),
+    'danger_bg': colors.HexColor(PALETTE['danger_bg']),
+    'border': colors.HexColor(PALETTE['tertiary']),
+    'surface': colors.HexColor(PALETTE['surface']),
+    'surface_alt': colors.HexColor(PALETTE['surface_alt']),
 }
 
 # =============================================================================
@@ -97,7 +107,10 @@ def fmt_delta(val, suffix='', invert=False):
     """Format delta with color key."""
     if val == 0:
         return "—", None
-    color = ('negative' if val > 0 else 'positive') if invert else ('positive' if val > 0 else 'negative')
+    
+    is_good = val > 0 if not invert else val < 0
+    color = 'success' if is_good else 'danger'
+    
     sign = "+" if val > 0 else ""
     text = f"{sign}{val:.1f}{suffix}" if isinstance(val, float) else f"{sign}{val}{suffix}"
     return text, color
@@ -122,17 +135,22 @@ def setup_chart_style():
         'font.family': 'sans-serif',
         'font.sans-serif': ['Helvetica Neue', 'Arial', 'sans-serif'],
         'font.size': 9,
+        'text.color': PALETTE['primary'],
+        'axes.labelcolor': PALETTE['secondary'],
         'axes.titlesize': 11,
-        'axes.titleweight': 'medium',
-        'axes.labelsize': 9,
+        'axes.titleweight': 'bold',
+        'axes.titlepad': 12,
         'axes.spines.top': False,
         'axes.spines.right': False,
-        'axes.linewidth': 0.5,
-        'axes.edgecolor': '#CFD8DC',
-        'xtick.major.width': 0.5,
-        'ytick.major.width': 0.5,
+        'axes.spines.left': False,
+        'axes.spines.bottom': True,
+        'axes.edgecolor': PALETTE['tertiary'],
+        'xtick.color': PALETTE['secondary'],
+        'ytick.color': PALETTE['secondary'],
+        'grid.color': PALETTE['tertiary'],
+        'grid.linestyle': '--',
         'grid.linewidth': 0.5,
-        'grid.alpha': 0.3,
+        'grid.alpha': 0.4,
     })
 
 
@@ -140,35 +158,37 @@ def create_metric_chart(periods, metric_key, title, fmt='int', suffix=''):
     """Create single metric comparison chart."""
     setup_chart_style()
 
-    fig, ax = plt.subplots(figsize=(3.2, 2.2), dpi=150)
+    fig, ax = plt.subplots(figsize=(7, 2.5), dpi=200) # Wider for vertical layout
 
-    labels = [p['label'] for p in periods]
+    labels = [p['short'] for p in periods]
     values = [p[metric_key] for p in periods]
     colors_list = [p['color'] for p in periods]
 
     x = np.arange(len(labels))
-    bars = ax.bar(x, values, width=0.6, color=colors_list, edgecolor='white', linewidth=1.5)
-
-    # Value labels
-    for bar, val in zip(bars, values):
-        label = f'{int(val)}{suffix}' if fmt == 'int' else f'{val:.1f}{suffix}'
-        ax.annotate(label, xy=(bar.get_x() + bar.get_width()/2, bar.get_height()),
-                   xytext=(0, 4), textcoords="offset points",
-                   ha='center', va='bottom', fontsize=10, fontweight='bold',
-                   color=PALETTE['text'])
+    width = 0.4
+    
+    # Draw bars
+    for i, (val, col) in enumerate(zip(values, colors_list)):
+        ax.bar(x[i], val, width=width, color=col, zorder=3)
+        
+        # Value label
+        label_text = f'{int(val)}{suffix}' if fmt == 'int' else f'{val:.1f}{suffix}'
+        ax.text(x[i], val + (max(values)*0.05), label_text,
+                ha='center', va='bottom', 
+                fontsize=10, fontweight='bold', color=PALETTE['primary'])
 
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8, color=PALETTE['text_light'])
-    ax.set_title(title, pad=10, color=PALETTE['text'], fontweight='medium')
+    ax.set_xticklabels(labels, fontsize=9, fontweight='medium')
+    
+    ax.set_yticks([])
+    ax.set_title(title, loc='left')
     ax.set_ylim(0, max(values) * 1.25)
-    ax.yaxis.grid(True, linestyle='-', alpha=0.2)
-    ax.set_axisbelow(True)
-    ax.tick_params(axis='y', colors=PALETTE['text_light'], labelsize=8)
-
+    ax.grid(False)
+    
     plt.tight_layout()
 
     buf = io.BytesIO()
-    plt.savefig(buf, format='png', bbox_inches='tight', facecolor='white', dpi=150)
+    plt.savefig(buf, format='png', bbox_inches='tight', transparent=True, dpi=200)
     plt.close(fig)
     buf.seek(0)
     return buf
@@ -178,39 +198,44 @@ def create_multi_metric_chart(periods, metrics, title):
     """Create grouped bar chart for multiple metrics."""
     setup_chart_style()
 
-    fig, ax = plt.subplots(figsize=(4.5, 2.5), dpi=150)
+    fig, ax = plt.subplots(figsize=(7, 3), dpi=200) # Wider
 
     n_groups = len(metrics)
     n_bars = len(periods)
-    bar_width = 0.7 / n_bars
-
+    
+    total_width = 0.8
+    bar_width = total_width / n_bars
+    
     x = np.arange(n_groups)
 
     for i, p in enumerate(periods):
         offset = (i - n_bars/2 + 0.5) * bar_width
         values = [p[m['key']] for m in metrics]
-        bars = ax.bar(x + offset, values, bar_width, label=p['label'],
-                     color=p['color'], edgecolor='white', linewidth=0.8)
+        
+        rects = ax.bar(x + offset, values, bar_width, 
+                      label=p['short'], color=p['color'], zorder=3)
 
-        for bar, val in zip(bars, values):
-            label = f'{int(val)}' if val == int(val) else f'{val:.0f}'
-            ax.annotate(label, xy=(bar.get_x() + bar.get_width()/2, bar.get_height()),
-                       xytext=(0, 2), textcoords="offset points",
-                       ha='center', va='bottom', fontsize=7, fontweight='bold',
-                       color=PALETTE['text'])
+        for rect, val in zip(rects, values):
+            if val == 0: continue
+            label = f'{int(val)}'
+            ax.text(rect.get_x() + rect.get_width()/2, rect.get_height() + 1,
+                   label, ha='center', va='bottom', 
+                   fontsize=8, fontweight='bold', color=PALETTE['secondary'])
 
     ax.set_xticks(x)
-    ax.set_xticklabels([m['label'] for m in metrics], fontsize=9, color=PALETTE['text'])
-    ax.set_title(title, pad=12, color=PALETTE['text'], fontweight='medium', fontsize=11)
-    ax.yaxis.grid(True, linestyle='-', alpha=0.2)
-    ax.set_axisbelow(True)
-    ax.legend(loc='upper right', fontsize=8, frameon=False)
-    ax.tick_params(axis='y', colors=PALETTE['text_light'], labelsize=8)
+    ax.set_xticklabels([m['label'] for m in metrics], fontsize=10, fontweight='medium')
+    
+    ax.set_title(title, loc='left')
+    ax.legend(loc='upper right', frameon=False, fontsize=9, ncol=n_bars)
+    
+    ax.set_ylim(0, max([max([p[m['key']] for m in metrics]) for p in periods]) * 1.2)
+    ax.set_yticks([])
+    ax.grid(False)
 
     plt.tight_layout()
 
     buf = io.BytesIO()
-    plt.savefig(buf, format='png', bbox_inches='tight', facecolor='white', dpi=150)
+    plt.savefig(buf, format='png', bbox_inches='tight', transparent=True, dpi=200)
     plt.close(fig)
     buf.seek(0)
     return buf
@@ -220,24 +245,21 @@ def create_dashboard_charts(periods):
     """Create all dashboard charts."""
     charts = {}
 
-    # 1. Done Rate (single metric, important)
-    charts['done_rate'] = create_metric_chart(periods, 'done_rate', 'Done Rate', fmt='float', suffix='%')
+    # 1. Done Rate (Not used in chart form in vertical layout, used in KPI cards)
+    # But we keep it if we want to show history.
+    
+    # 2. Volume (Medians)
+    charts['volume'] = create_multi_metric_chart(periods, [
+        {'key': 'median_done', 'label': 'Median Cards\n(Active Days)'},
+        {'key': 'median_new_done', 'label': 'New Cards\n(Active Days)'},
+    ], 'VOLUME ANALYSIS')
 
-    # 2. Median Cards comparison
-    charts['medians'] = create_multi_metric_chart(periods, [
-        {'key': 'median_done', 'label': 'Median\n(done days)'},
-        {'key': 'median_new_done', 'label': 'Median New\n(done days)'},
-    ], 'Volume per Done Day')
-
-    # 3. Consistency metrics
+    # 3. Consistency
     charts['consistency'] = create_multi_metric_chart(periods, [
-        {'key': 'longest_streak', 'label': 'Streak'},
-        {'key': 'spirals_warning', 'label': 'Spirals\n(≥4d)'},
-        {'key': 'longest_gap_days', 'label': 'Max Gap'},
-    ], 'Consistency')
-
-    # 4. Total volume
-    charts['total'] = create_metric_chart(periods, 'total_honest', 'Total Cards', fmt='int')
+        {'key': 'longest_streak', 'label': 'Longest Streak'},
+        {'key': 'spirals_warning', 'label': 'Spirals (≥4d)'},
+        {'key': 'longest_gap_days', 'label': 'Max Gap Days'},
+    ], 'CONSISTENCY METRICS')
 
     return charts
 
@@ -276,36 +298,37 @@ def generate_report(output_filename=None):
         {
             'label': f'Baseline\n({baseline_dur})',
             'short': 'Baseline',
-            'color': PALETTE['baseline'],
+            'color': PALETTE['chart_baseline'],
             **baseline,
             'longest_gap_days': baseline['longest_gap']['days'],
         },
         {
             'label': f'Best\n({best_label})',
             'short': f'Best ({best_label})',
-            'color': PALETTE['best'],
+            'color': PALETTE['chart_best'],
             **best_month,
             'longest_gap_days': best_month['longest_gap']['days'],
         },
     ]
 
     current_label = None
+    current_data = None
     if monthly_data:
-        curr = monthly_data[-1]
-        current_label = fmt_month(curr['name'])
+        current_data = monthly_data[-1]
+        current_label = fmt_month(current_data['name'])
         periods.append({
             'label': current_label,
             'short': current_label,
-            'color': PALETTE['current'],
-            **curr,
-            'longest_gap_days': curr['longest_gap']['days'],
+            'color': PALETTE['chart_current'],
+            **current_data,
+            'longest_gap_days': current_data['longest_gap']['days'],
         })
 
     # Generate charts
     print("Generating charts...")
     charts = create_dashboard_charts(periods)
 
-    # Setup PDF - Landscape A4
+    # Setup PDF - Portrait A4
     print("Generating PDF...")
     if output_filename is None:
         output_filename = "anki_report.pdf"
@@ -314,57 +337,124 @@ def generate_report(output_filename=None):
 
     doc = SimpleDocTemplate(
         str(output_path),
-        pagesize=landscape(A4),
-        leftMargin=12*mm, rightMargin=12*mm,
-        topMargin=10*mm, bottomMargin=10*mm
+        pagesize=A4, # Portrait
+        leftMargin=20*mm, rightMargin=20*mm,
+        topMargin=20*mm, bottomMargin=20*mm
     )
 
     # Styles
     styles = getSampleStyleSheet()
-    styles['Title'].fontSize = 24
-    styles['Title'].fontName = 'Helvetica'
-    styles['Title'].textColor = RL['text']
-    styles['Title'].spaceAfter = 2
-    styles['Title'].alignment = TA_CENTER
+    
+    # Custom Styles
+    style_title = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontName='Helvetica-Bold',
+        fontSize=26,
+        textColor=RL['text'],
+        alignment=TA_LEFT,
+        spaceAfter=4
+    )
+    
+    style_subtitle = ParagraphStyle(
+        'CustomSubtitle',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=RL['text_light'],
+        alignment=TA_LEFT,
+        spaceAfter=25
+    )
+    
+    style_section = ParagraphStyle(
+        'SectionHeader',
+        parent=styles['Heading2'],
+        fontName='Helvetica-Bold',
+        fontSize=11,
+        textColor=RL['text_light'],
+        spaceBefore=20,
+        spaceAfter=10,
+        textTransform='uppercase',
+        letterSpacing=1.5
+    )
 
-    styles.add(ParagraphStyle('Subtitle', fontName='Helvetica', fontSize=9,
-                               textColor=RL['text_light'], alignment=TA_CENTER, spaceAfter=12))
-    styles.add(ParagraphStyle('SectionTitle', fontName='Helvetica-Bold', fontSize=11,
-                               textColor=RL['text'], spaceBefore=8, spaceAfter=6))
-    styles.add(ParagraphStyle('Footer', fontName='Helvetica', fontSize=7,
-                               textColor=RL['text_light'], alignment=TA_CENTER))
-    styles.add(ParagraphStyle('Verdict', fontName='Helvetica-Bold', fontSize=12,
-                               alignment=TA_CENTER, spaceBefore=8))
+    # KPI Card Style
+    def create_kpi_card(title, value, subtext, color_key='text'):
+        """Create a KPI card table."""
+        data = [
+            [Paragraph(title.upper(), ParagraphStyle('KpiTitle', fontName='Helvetica-Bold', fontSize=8, textColor=RL['text_light'], leading=10))],
+            [Paragraph(str(value), ParagraphStyle('KpiValue', fontName='Helvetica-Bold', fontSize=22, textColor=RL[color_key], leading=26))],
+            [Paragraph(subtext, ParagraphStyle('KpiSub', fontName='Helvetica', fontSize=7, textColor=RL['text_light'], leading=9))]
+        ]
+        t = Table(data, colWidths=[40*mm])
+        t.setStyle(TableStyle([
+            ('TOPPADDING', (0,0), (-1,-1), 1),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 1),
+            ('LEFTPADDING', (0,0), (-1,-1), 0),
+            ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ]))
+        return t
 
     content = []
 
     # === HEADER ===
-    content.append(Paragraph("ANKI BENCHMARK", styles['Title']))
+    content.append(Paragraph("Anki Benchmark Report", style_title))
     content.append(Paragraph(
-        f"{BENCHMARK_START} → {BENCHMARK_END}  •  Sundays excluded  •  Honest metrics",
-        styles['Subtitle']
+        f"Generated on {datetime.now().strftime('%B %d, %Y')} • {BENCHMARK_START} to {BENCHMARK_END}",
+        style_subtitle
     ))
 
-    # === CHARTS ROW ===
-    # Create chart images
-    img_done = Image(charts['done_rate'], width=75*mm, height=52*mm)
-    img_medians = Image(charts['medians'], width=95*mm, height=55*mm)
-    img_consist = Image(charts['consistency'], width=95*mm, height=55*mm)
+    # === KPI ROW ===
+    # We show the CURRENT month's KPIs if available, else Best Month
+    target_data = current_data if current_data else best_month
+    target_name = current_label if current_data else f"Best ({best_label})"
+    
+    # Calculate deltas for KPIs
+    d_rate = target_data['done_rate']
+    d_rate_delta = d_rate - baseline['done_rate']
+    d_rate_str, d_rate_col = fmt_delta(d_rate_delta, '%')
+    
+    d_vol = target_data['median_done']
+    d_vol_delta = d_vol - baseline['median_done']
+    d_vol_str, d_vol_col = fmt_delta(d_vol_delta)
+    
+    d_streak = target_data['longest_streak']
+    
+    kpi1 = create_kpi_card("Done Rate", f"{d_rate}%", f"{d_rate_str} vs Baseline", d_rate_col or 'text')
+    kpi2 = create_kpi_card("Median Volume", f"{d_vol}", f"{d_vol_str} vs Baseline", d_vol_col or 'text')
+    kpi3 = create_kpi_card("Longest Streak", f"{d_streak}d", "Consecutive Days")
+    kpi4 = create_kpi_card("Focus Month", target_name, "Current Period")
 
-    # Charts in table layout
-    chart_table = Table([[img_done, img_medians, img_consist]],
-                        colWidths=[78*mm, 98*mm, 98*mm])
-    chart_table.setStyle(TableStyle([
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+    kpi_table = Table([[kpi1, kpi2, kpi3, kpi4]], colWidths=[42.5*mm]*4)
+    kpi_table.setStyle(TableStyle([
+        ('ALIGN', (0,0), (-1,-1), 'LEFT'),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (-1,-1), 0),
+        ('RIGHTPADDING', (0,0), (-1,-1), 2),
     ]))
-    content.append(chart_table)
-    content.append(Spacer(1, 6))
+    content.append(kpi_table)
+    content.append(Spacer(1, 10))
+    
+    # Separator
+    content.append(Table([['']], colWidths=[170*mm], style=TableStyle([('LINEBELOW', (0,0), (-1,-1), 1, RL['border'])])))
 
-    # === COMPARISON TABLE ===
-    content.append(Paragraph("DETAILED METRICS", styles['SectionTitle']))
 
-    # Build table data
+    # === CHARTS ===
+    content.append(Paragraph("Performance Trends", style_section))
+    
+    img_vol = Image(charts['volume'], width=170*mm, height=75*mm)
+    content.append(img_vol)
+    
+    content.append(Spacer(1, 10))
+    
+    img_consist = Image(charts['consistency'], width=170*mm, height=75*mm)
+    content.append(img_consist)
+
+
+    # === DETAILED METRICS TABLE ===
+    content.append(Paragraph("Detailed Breakdown", style_section))
+
+    # --- Table Data Preparation ---
     def gap_str(p):
         g = p['longest_gap']
         return f"{g['days']}d" if g['days'] > 0 else "—"
@@ -375,8 +465,8 @@ def generate_report(output_filename=None):
 
     # Deltas
     deltas = {}
-    if monthly_data:
-        c, b = monthly_data[-1], best_month
+    if current_data:
+        c, b = current_data, best_month
         deltas['done_rate'] = fmt_delta(c['done_rate'] - b['done_rate'], '%')
         deltas['median_done'] = fmt_delta(c['median_done'] - b['median_done'])
         deltas['median_new'] = fmt_delta(c['median_new_done'] - b['median_new_done'])
@@ -385,20 +475,20 @@ def generate_report(output_filename=None):
         deltas['spirals_s'] = fmt_delta(c['spirals_serious'] - b['spirals_serious'], invert=True)
         deltas['gap'] = fmt_delta(c['longest_gap']['days'] - b['longest_gap']['days'], invert=True)
 
-    # Column headers
-    headers = ['', f'Baseline ({baseline_dur})', f'Best ({best_label})']
-    if monthly_data:
-        headers += [current_label, 'Δ Best']
+    # Headers
+    headers = ['METRIC', f'Baseline\n({baseline_dur})', f'Best Month\n({best_label})']
+    if current_data:
+        headers += [f'{current_label}\n(Current)', 'Δ Best']
 
-    # Data
+    # Rows
     def row(label, key_or_fn, delta_key=None, fmt_fn=str):
         r = [label]
-        for p in ([baseline, best_month] + ([monthly_data[-1]] if monthly_data else [])):
+        for p in ([baseline, best_month] + ([current_data] if current_data else [])):
             val = key_or_fn(p) if callable(key_or_fn) else p[key_or_fn]
             r.append(fmt_fn(val) if not callable(key_or_fn) else val)
-        if monthly_data and delta_key:
+        if current_data and delta_key:
             r.append(deltas[delta_key][0])
-        elif monthly_data:
+        elif current_data:
             r.append('—')
         return r
 
@@ -419,33 +509,42 @@ def generate_report(output_filename=None):
     ]
 
     # Column widths
-    if monthly_data:
-        col_widths = [75, 65, 60, 55, 45]
+    if current_data:
+        col_widths = [60*mm, 30*mm, 30*mm, 30*mm, 20*mm]
     else:
-        col_widths = [80, 75, 75]
+        col_widths = [80*mm, 45*mm, 45*mm]
+    
+    table = Table(table_data, colWidths=col_widths, hAlign='LEFT')
 
-    table = Table(table_data, colWidths=col_widths)
-
-    # Style
+    # Table Style
     style_cmds = [
+        # Header
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
         ('FONTSIZE', (0, 0), (-1, 0), 8),
-        ('BACKGROUND', (0, 0), (-1, 0), RL['header']),
-        ('TEXTCOLOR', (0, 0), (-1, -1), RL['text']),
+        ('TEXTCOLOR', (0, 0), (-1, 0), RL['text']),
+        ('BACKGROUND', (0, 0), (-1, 0), RL['surface_alt']),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+        ('TOPPADDING', (0, 0), (-1, 0), 10),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+        
+        # Body
         ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 1), (-1, -1), 8),
+        ('FONTSIZE', (0, 1), (-1, -1), 9),
+        ('TEXTCOLOR', (0, 1), (-1, -1), RL['text']),
         ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
         ('ALIGN', (0, 0), (0, -1), 'LEFT'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-        ('LINEBELOW', (0, 0), (-1, 0), 1, RL['border']),
-        ('LINEBELOW', (0, -1), (-1, -1), 1, RL['border']),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, RL['header']]),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 8),
+        ('TOPPADDING', (0, 1), (-1, -1), 8),
+        
+        # Borders
+        ('LINEBELOW', (0, 0), (-1, -1), 0.5, RL['border']),
+        ('LINEABOVE', (0, 0), (-1, 0), 0.5, RL['border']),
     ]
 
     # Color deltas
-    if monthly_data:
+    if current_data:
         delta_col = len(headers) - 1
         for i, key in enumerate(['done_rate', None, 'median_done', None, 'median_new', None,
                                   'streak', 'spirals_w', 'spirals_s', 'gap', None, None], start=1):
@@ -455,34 +554,43 @@ def generate_report(output_filename=None):
 
     table.setStyle(TableStyle(style_cmds))
     content.append(table)
-
+    
     # === VERDICT ===
-    if monthly_data:
-        c = monthly_data[-1]
+    if current_data:
+        c = current_data
         b_rate = c['done_rate'] >= best_month['done_rate']
         b_vol = c['median_done'] >= best_month['median_done']
         base_rate = c['done_rate'] >= baseline['done_rate']
         base_vol = c['median_done'] >= baseline['median_done']
 
         if b_rate and b_vol:
-            verdict, v_color = "NEW PERSONAL BEST", RL['positive']
+            verdict, v_color, v_bg = "OUTSTANDING PERFORMANCE", RL['success'], RL['success_bg']
+            msg = "You have set a new personal best in both consistency and volume."
         elif b_rate or b_vol:
-            verdict, v_color = "Strong month — approaching best", colors.HexColor('#1976D2')
+            verdict, v_color, v_bg = "STRONG PROGRESS", RL['accent'], RL['accent_bg']
+            msg = "You are approaching your best month metrics. Keep pushing."
         elif base_rate and base_vol:
-            verdict, v_color = "Above baseline — good progress", colors.HexColor('#1976D2')
+            verdict, v_color, v_bg = "GOOD TRAJECTORY", RL['accent'], RL['accent_bg']
+            msg = "You are performing above your long-term baseline."
         else:
-            verdict, v_color = "Below baseline — refocus needed", RL['negative']
+            verdict, v_color, v_bg = "NEEDS ATTENTION", RL['danger'], RL['danger_bg']
+            msg = "Metrics have fallen below baseline. Consider adjusting your schedule."
 
-        v_style = ParagraphStyle('V', fontName='Helvetica-Bold', fontSize=11,
-                                  alignment=TA_CENTER, textColor=v_color, spaceBefore=10)
-        content.append(Paragraph(f"{current_label}: {verdict}", v_style))
-
-    # === FOOTER ===
-    content.append(Spacer(1, 8))
-    content.append(Paragraph(
-        f"Generated {datetime.now().strftime('%Y-%m-%d %H:%M')}  •  Total = Learning + Review − Cheated  •  Best month: ≥85% done rate, max median",
-        styles['Footer']
-    ))
+        # Verdict Card
+        v_data = [
+            [Paragraph(verdict, ParagraphStyle('VTitle', fontName='Helvetica-Bold', fontSize=10, textColor=v_color))],
+            [Paragraph(msg, ParagraphStyle('VMsg', fontName='Helvetica', fontSize=9, textColor=RL['text']))]
+        ]
+        v_table = Table(v_data, colWidths=[170*mm])
+        v_table.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,-1), v_bg),
+            ('TOPPADDING', (0,0), (-1,-1), 12),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 12),
+            ('LEFTPADDING', (0,0), (-1,-1), 15),
+            ('ROUNDEDCORNERS', [10, 10, 10, 10]), # ReportLab doesn't support this easily on tables, but background helps
+        ]))
+        content.append(Spacer(1, 20))
+        content.append(v_table)
 
     doc.build(content)
     print(f"\n✓ Report: {output_path}")
