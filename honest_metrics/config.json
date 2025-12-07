@@ -1,0 +1,11 @@
+{
+    "fast_threshold_ms": 1000,
+    "cheat_threshold_pct": 80,
+    "spiral_warning_days": 4,
+    "spiral_serious_days": 7,
+    "exclude_sundays": true,
+    "best_month_min_done_rate": 85,
+    "min_days_for_month": 10,
+    "days_to_display": 90,
+    "weeks_in_heatmap": 52
+}

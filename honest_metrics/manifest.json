@@ -1,0 +1,10 @@
+{
+    "package": "honest_metrics",
+    "name": "Honest Metrics Dashboard",
+    "version": "1.0.0",
+    "author": "Anki Analytics",
+    "description": "Advanced statistics dashboard with honest metrics. Tracks Learning + Review - Cheated to give you accurate study data. Features interactive charts, streak tracking, and monthly comparisons.",
+    "homepage": "https://github.com/example/honest-metrics",
+    "conflicts": [],
+    "mod": 1733500000
+}
