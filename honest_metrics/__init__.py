@@ -21,6 +21,9 @@ from aqt.utils import qconnect
 __version__ = "1.0.0"
 __author__ = "Anki Analytics"
 
+# Addon name for config access
+ADDON_NAME = __name__.split('.')[0] if '.' in __name__ else __name__
+
 
 def show_dashboard():
     """Show the Honest Metrics Dashboard."""
@@ -34,6 +37,12 @@ def show_dashboard():
     dialog.exec()
 
 
+def show_config():
+    """Show the configuration dialog."""
+    from .ui.config_dialog import show_config_dialog
+    show_config_dialog()
+
+
 def setup_menu():
     """Add menu item to Tools menu."""
     action = QAction("Honest Metrics Dashboard", mw)
@@ -42,5 +51,11 @@ def setup_menu():
     mw.form.menuTools.addAction(action)
 
 
+def setup_config():
+    """Register the custom config dialog with addon manager."""
+    mw.addonManager.setConfigAction(__name__.split('.')[0], show_config)
+
+
 # Initialize addon when main window loads
 gui_hooks.main_window_did_init.append(setup_menu)
+gui_hooks.main_window_did_init.append(setup_config)

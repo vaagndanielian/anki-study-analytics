@@ -13,20 +13,7 @@ from collections import defaultdict
 from statistics import median
 from typing import Dict, List, Optional, Any
 
-
-# =============================================================================
-# DEFAULT CONFIGURATION
-# =============================================================================
-
-DEFAULT_CONFIG = {
-    'fast_threshold_ms': 1000,       # <1 second = cheating
-    'cheat_threshold_pct': 80,       # >=80% cheated = not real work
-    'spiral_warning_days': 4,        # Gap warning threshold
-    'spiral_serious_days': 7,        # Gap serious threshold
-    'exclude_sundays': True,         # Sunday = planned rest day
-    'best_month_min_done_rate': 85,  # Minimum % for "stable" month
-    'min_days_for_month': 10,        # Minimum done days for valid month
-}
+from .defaults import DEFAULT_CONFIG
 
 
 # =============================================================================

@@ -15,7 +15,8 @@ from aqt.qt import (
 from aqt.webview import AnkiWebView
 from aqt.utils import showInfo, showWarning
 
-from ..analyzer import get_full_analysis, DEFAULT_CONFIG
+from ..analyzer import get_full_analysis
+from ..defaults import DEFAULT_CONFIG
 from .charts import (
     create_daily_chart,
     create_monthly_comparison,
